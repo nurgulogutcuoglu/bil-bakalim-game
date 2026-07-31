@@ -203,4 +203,8 @@ async def application(scope, receive, send):
             await broadcast_lobby(room)
 
 
-port = int(os.environ.get("PORT", "8000"))
+if __name__ == "__main__":
+    import uvicorn
+    port = int(os.environ.get("PORT", "8000"))
+    uvicorn.run("server:application", host="0.0.0.0", port=port)
+
