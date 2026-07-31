@@ -5,6 +5,19 @@ import { useWebSocket } from './hooks/useWebSocket';
 import { Scoreboard } from './components/Scoreboard';
 import { SmokeBombEffect } from './components/SmokeBombEffect';
 
+const QUESTIONS = [
+  { text: "Eyfel Kulesi'nin meşale dahil boyu kaç metredir?", answer: 330 },
+  { text: "Titanik yolcu gemisi hangi yılda battı?", answer: 1912 },
+  { text: "Dünya ile Ay arasındaki ortalama mesafe kaç bin kilometredir?", answer: 384 },
+  { text: "Özgürlük Heykeli'nin meşale dahil yüksekliği kaç metredir?", answer: 93 },
+  { text: "Çin Seddi'nin resmi olarak ölçülen toplam uzunluğu kaç bin kilometredir?", answer: 21 },
+  { text: "Pisa Kulesi'nin yapımının tamamlanması kaç yıl sürmüştür?", answer: 199 },
+  { text: "Empire State Gökdeleni'nde toplam kaç kat vardır?", answer: 102 },
+  { text: "Yetişkin bir insan vücudunda toplam kaç adet kemik bulunur?", answer: 206 },
+  { text: "Bir futbol maçındaki standart kalenin genişliği kaç santimetredir?", answer: 732 },
+  { text: "Everest Dağı'nın resmi olarak ölçülen yüksekliği kaç metredir?", answer: 8848 },
+];
+
 export default function App() {
   const roomCode = useGameStore((state) => state.roomCode);
   const username = useGameStore((state) => state.username);
@@ -30,6 +43,7 @@ export default function App() {
   const setGameState = useGameStore((state) => state.setGameState);
   const setTotalRounds = useGameStore((state) => state.setTotalRounds);
   const setQuestion = useGameStore((state) => state.setQuestion);
+  const setTimelineResults = useGameStore((state) => state.setTimelineResults);
   const decrementTime = useGameStore((state) => state.decrementTime);
   const getLockedAvatars = useGameStore((state) => state.getLockedAvatars);
 
@@ -74,6 +88,26 @@ export default function App() {
     }
     return () => clearInterval(interval);
   }, [gameState, timeLeft, decrementTime]);
+
+  // When timer hits 0 during QUESTION state, automatically transition to TIMELINE phase
+  useEffect(() => {
+    if (gameState === 'QUESTION' && timeLeft === 0) {
+      const qIndex = (currentRound - 1) % QUESTIONS.length;
+      const currentAns = QUESTIONS[qIndex]?.answer || 330;
+      const userGuessVal = parseFloat(guessVal) || 0;
+
+      if (!guesses || guesses.length === 0) {
+        const fallbackGuesses = [
+          {
+            username: username || 'Oyuncu',
+            avatar_id: activePlayer?.avatar_id || 1,
+            value: userGuessVal
+          }
+        ];
+        setTimelineResults(fallbackGuesses, currentAns, players);
+      }
+    }
+  }, [gameState, timeLeft]);
 
   // Reset guessing flag when a new question arrives
   useEffect(() => {
@@ -161,13 +195,17 @@ export default function App() {
     setTimeout(() => setCopyStatus('Davet Linkini Paylaş'), 2000);
   };
 
-  // Skip lobby check and trigger question mode directly when ready is pressed
+  const handleSelectTotalRounds = (rounds) => {
+    setTotalRounds(rounds);
+    ws.updateTotalRounds(rounds);
+  };
+
   const handleReadyAndStart = () => {
     ws.toggleReady(true);
     ws.startGame(); // Boot question state
     
-    // Fallback transition to guarantee the question screen opens immediately
-    setQuestion("Eyfel Kulesi'nin meşale dahil boyu kaç metredir?", 15, 1);
+    const q = QUESTIONS[0];
+    setQuestion(q.text, 15, 1);
   };
 
   const handleNextRound = () => {
@@ -175,7 +213,10 @@ export default function App() {
     if (currentRound >= totalRounds) {
       setGameState('FINISHED');
     } else {
-      setQuestion("Titanik yolcu gemisi hangi yılda battı?", 15, currentRound + 1);
+      const nextR = currentRound + 1;
+      const qIndex = (nextR - 1) % QUESTIONS.length;
+      const q = QUESTIONS[qIndex];
+      setQuestion(q.text, 15, nextR);
     }
   };
 
@@ -368,7 +409,7 @@ export default function App() {
                         {[5, 7, 10].map((rounds) => (
                           <button
                             key={rounds}
-                            onClick={() => ws.updateTotalRounds(rounds)}
+                            onClick={() => handleSelectTotalRounds(rounds)}
                             className={`px-3 py-1 text-xs font-bold rounded-lg transition-all duration-300 ${
                               totalRounds === rounds
                                 ? 'bg-indigo-600 text-white shadow-md'
