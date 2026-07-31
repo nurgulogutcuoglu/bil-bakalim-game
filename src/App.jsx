@@ -402,15 +402,15 @@ export default function App() {
                 </div>
                 
                 <div className="flex items-center gap-4">
-                  {isHost ? (
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-slate-400 font-semibold">Tur Sayısı:</span>
                       <div className="flex bg-slate-800 p-1 rounded-xl border border-slate-700/80">
                         {[5, 7, 10].map((rounds) => (
                           <button
                             key={rounds}
+                            type="button"
                             onClick={() => handleSelectTotalRounds(rounds)}
-                            className={`px-3 py-1 text-xs font-bold rounded-lg transition-all duration-300 ${
+                            className={`px-3 py-1 text-xs font-bold rounded-lg transition-all duration-300 cursor-pointer ${
                               totalRounds === rounds
                                 ? 'bg-indigo-600 text-white shadow-md'
                                 : 'text-slate-400 hover:text-white'
@@ -421,11 +421,6 @@ export default function App() {
                         ))}
                       </div>
                     </div>
-                  ) : (
-                    <span className="text-xs text-slate-450 font-semibold">
-                      Tur Sayısı: <strong className="text-indigo-400 bg-slate-800 px-2 py-1 rounded-lg border border-slate-700">{totalRounds}</strong>
-                    </span>
-                  )}
                   
                   <div className="text-slate-400 text-xs font-semibold">
                     {players.length} / 10 Oyuncu
@@ -475,18 +470,12 @@ export default function App() {
 
               {/* Action Buttons */}
               <div className="flex justify-end items-center pt-6 border-t border-slate-800">
-                {isHost ? (
-                  <button
-                    onClick={handleReadyAndStart}
-                    className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white"
-                  >
-                    Oyunu Başlat 🚀
-                  </button>
-                ) : (
-                  <div className="text-xs font-semibold text-slate-400 bg-slate-850/60 px-4 py-2.5 rounded-xl border border-slate-700/40 animate-pulse">
-                    🎮 Kurucunun oyunu başlatması bekleniyor...
-                  </div>
-                )}
+                <button
+                  onClick={handleReadyAndStart}
+                  className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  Oyunu Başlat 🚀
+                </button>
               </div>
             </div>
 
