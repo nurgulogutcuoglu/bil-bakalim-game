@@ -187,8 +187,7 @@ export const useWebSocket = () => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({ type: 'start_game' }));
     } else {
-      console.warn('[WS] Cannot start game: socket state is', socketRef.current?.readyState);
-      alert('Sunucu bağlantısı henüz tamamlanmadı veya kopmuş olabilir. Lütfen sayfayı yenileyip tekrar deneyin.');
+      console.warn('[WS] Cannot start game over socket: state is', socketRef.current?.readyState);
     }
   };
 
