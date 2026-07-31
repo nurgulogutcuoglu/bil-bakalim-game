@@ -1,0 +1,672 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useGameStore } from './store/useGameStore';
+import { useWebSocket } from './hooks/useWebSocket';
+import { Scoreboard } from './components/Scoreboard';
+import { SmokeBombEffect } from './components/SmokeBombEffect';
+
+export default function App() {
+  const roomCode = useGameStore((state) => state.roomCode);
+  const username = useGameStore((state) => state.username);
+  const players = useGameStore((state) => state.players);
+  const activePlayerId = useGameStore((state) => state.activePlayerId);
+  const isHost = useGameStore((state) => state.isHost);
+  const gameState = useGameStore((state) => state.gameState);
+  const currentQuestion = useGameStore((state) => state.currentQuestion);
+  const currentRound = useGameStore((state) => state.currentRound);
+  const totalRounds = useGameStore((state) => state.totalRounds);
+  const timeLeft = useGameStore((state) => state.timeLeft);
+  
+  const guesses = useGameStore((state) => state.guesses);
+  const correctAnswer = useGameStore((state) => state.correctAnswer);
+  const exactCorrectValue = useGameStore((state) => state.exactCorrectValue);
+  const leaderboard = useGameStore((state) => state.leaderboard);
+
+  const setRoomCode = useGameStore((state) => state.setRoomCode);
+  const setUsername = useGameStore((state) => state.setUsername);
+  const setPlayers = useGameStore((state) => state.setPlayers);
+  const setActivePlayerId = useGameStore((state) => state.setActivePlayerId);
+  const setIsHost = useGameStore((state) => state.setIsHost);
+  const setGameState = useGameStore((state) => state.setGameState);
+  const setTotalRounds = useGameStore((state) => state.setTotalRounds);
+  const setQuestion = useGameStore((state) => state.setQuestion);
+  const decrementTime = useGameStore((state) => state.decrementTime);
+  const getLockedAvatars = useGameStore((state) => state.getLockedAvatars);
+
+  const ws = useWebSocket();
+
+  // Local state for forms
+  const [inputName, setInputName] = useState('');
+  const [inputCode, setInputCode] = useState('');
+  const [guessVal, setGuessVal] = useState('');
+  const [hasGuessedThisRound, setHasGuessedThisRound] = useState(false);
+
+  // Landing Page Sub-states: 'CHOOSE', 'CREATING_CODE', 'JOIN_ENTRY'
+  const [landingSubState, setLandingSubState] = useState('CHOOSE');
+  const [generatedCode, setGeneratedCode] = useState('');
+  const [copyStatus, setCopyStatus] = useState('Kopyala');
+
+  // Open shared invitation links such as /room/ABC123 directly on the join form.
+  useEffect(() => {
+    const roomMatch = window.location.pathname.match(/^\/room\/([a-zA-Z0-9]{6})\/?$/);
+    if (roomMatch) {
+      setInputCode(roomMatch[1].toUpperCase());
+      setLandingSubState('JOIN_ENTRY');
+    }
+  }, []);
+
+  // Helper to get DiceBear avatar URL
+  const getAvatarUrl = (avatarId) => {
+    return `https://api.dicebear.com/7.x/avataaars/svg?seed=Avatar${avatarId}`;
+  };
+
+  // Timer Tick
+  useEffect(() => {
+    let interval = null;
+    if (gameState === 'QUESTION' && timeLeft > 0) {
+      interval = setInterval(() => {
+        decrementTime();
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [gameState, timeLeft, decrementTime]);
+
+  // Reset guessing flag when a new question arrives
+  useEffect(() => {
+    if (gameState === 'QUESTION') {
+      setGuessVal('');
+      setHasGuessedThisRound(false);
+    }
+  }, [gameState, currentQuestion]);
+
+  // Set auto-guess value when Exact Correct joker is used
+  useEffect(() => {
+    if (exactCorrectValue !== null && exactCorrectValue !== undefined) {
+      setGuessVal(exactCorrectValue.toString());
+      setHasGuessedThisRound(true);
+    }
+  }, [exactCorrectValue]);
+
+  // Generate code on button click, without instantly joining the socket lobby
+  const triggerCreateCodeView = () => {
+    if (!inputName.trim()) {
+      alert("Lütfen önce kullanıcı adınızı girin!");
+      return;
+    }
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setGeneratedCode(code);
+    setLandingSubState('CREATING_CODE');
+  };
+
+  const handleEnterLobbyWithCreatedCode = () => {
+    const name = inputName.trim();
+    setUsername(name);
+    setRoomCode(generatedCode);
+    const mockId = Date.now();
+    setActivePlayerId(mockId);
+    setIsHost(true);
+    setPlayers([{ id: mockId, username: name, avatar_id: 1, is_host: true, is_ready: false, score: 0, streak: 0, smoke_bombs_count: 0, exact_correct_count: 0 }]);
+    setGameState('LOBBY');
+  };
+
+  const handleJoinRoom = (e) => {
+    e.preventDefault();
+    if (!inputName.trim()) {
+      alert("Lütfen kullanıcı adınızı girin!");
+      return;
+    }
+    if (!inputCode.trim()) {
+      alert("Lütfen 6 haneli oda kodunu girin!");
+      return;
+    }
+    const name = inputName.trim();
+    setUsername(name);
+    setRoomCode(inputCode.toUpperCase());
+    const mockId = Date.now();
+    setActivePlayerId(mockId);
+    setIsHost(false);
+    setPlayers([{ id: mockId, username: name, avatar_id: 1, is_host: false, is_ready: false, score: 0, streak: 0, smoke_bombs_count: 0, exact_correct_count: 0 }]);
+    setGameState('LOBBY');
+  };
+
+  const handleAvatarClick = (avatarId) => {
+    ws.selectAvatar(avatarId);
+    setPlayers(players.map(p => String(p.id) === String(activePlayerId) ? { ...p, avatar_id: avatarId } : p));
+  };
+
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(generatedCode);
+    setCopyStatus('Kopyalandı! ✓');
+    setTimeout(() => setCopyStatus('Kopyala'), 2000);
+  };
+
+  const handleCopyLink = () => {
+    const inviteLink = `${window.location.origin}/room/${generatedCode}`;
+    navigator.clipboard.writeText(inviteLink);
+    alert("Davet linki kopyalandı!");
+  };
+
+  // Skip lobby check and trigger question mode directly when ready is pressed
+  const handleReadyAndStart = () => {
+    ws.toggleReady(true);
+    ws.startGame(); // Boot question state
+    
+    // Local fallback transition to guarantee the question screen opens immediately
+    setQuestion("Eyfel Kulesi'nin boyu kaç metredir?", 15, 1);
+  };
+
+  const handleSendGuess = (e) => {
+    e.preventDefault();
+    if (guessVal === '' || hasGuessedThisRound) return;
+    
+    ws.submitGuess(parseFloat(guessVal));
+    setHasGuessedThisRound(true);
+  };
+
+  const handleUseExactCorrect = () => {
+    ws.useExactCorrectJoker();
+  };
+
+  const activePlayer = players.find(p => String(p.id) === String(activePlayerId));
+  const lockedAvatars = getLockedAvatars();
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4 font-sans relative overflow-hidden">
+      {/* Background visual styles */}
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.06)_0%,rgba(0,0,0,0)_70%)] pointer-events-none" />
+
+      <AnimatePresence mode="wait">
+
+        {/* SCREEN 1: LANDING */}
+        {gameState === 'LANDING' && (
+          <motion.div
+            key="landing"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="w-full max-w-md bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-3xl p-8 shadow-2xl space-y-6 text-center"
+          >
+            <div>
+              <span className="text-5xl">🎯</span>
+              <h1 className="text-3xl font-black mt-3 bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+                BİL BAKALIM!
+              </h1>
+              <p className="text-slate-400 text-sm mt-1">
+                Sayı Tahmin ve Sabotaj Oyunu
+              </p>
+            </div>
+
+            {/* Always enter nickname first */}
+            <div className="space-y-4">
+              <input
+                type="text"
+                placeholder="Kullanıcı Adı"
+                value={inputName}
+                onChange={(e) => setInputName(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-semibold"
+              />
+
+              <div className="h-px bg-slate-800 my-4" />
+
+              {/* Sub-State Choose Options */}
+              {landingSubState === 'CHOOSE' && (
+                <div className="space-y-3">
+                  <button
+                    onClick={triggerCreateCodeView}
+                    className="w-full py-3.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 transition duration-300 shadow-lg"
+                  >
+                    Oda Oluştur
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (!inputName.trim()) {
+                        alert("Lütfen önce kullanıcı adınızı girin!");
+                        return;
+                      }
+                      setLandingSubState('JOIN_ENTRY');
+                    }}
+                    className="w-full py-3.5 rounded-xl font-bold bg-slate-850 hover:bg-slate-800 border border-slate-750 transition duration-300"
+                  >
+                    Odaya Gir
+                  </button>
+                </div>
+              )}
+
+              {/* Sub-State: Created Code Showcase (Oda Oluşturuldu ekranı) */}
+              {landingSubState === 'CREATING_CODE' && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="space-y-4"
+                >
+                  <div className="bg-slate-950/60 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+                    <span className="font-mono text-2xl font-black text-indigo-400 tracking-wider">
+                      {generatedCode}
+                    </span>
+                    <button
+                      onClick={handleCopyCode}
+                      className="px-3 py-1.5 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 rounded-lg transition"
+                    >
+                      {copyStatus}
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={handleCopyLink}
+                    className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-750 border border-slate-700 transition"
+                  >
+                    🔗 Davet Linkini Paylaş
+                  </button>
+
+                  <button
+                    onClick={handleEnterLobbyWithCreatedCode}
+                    className="w-full py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white"
+                  >
+                    Lobiye Giriş Yap
+                  </button>
+
+                  <button
+                    onClick={() => setLandingSubState('CHOOSE')}
+                    className="text-xs text-slate-500 hover:underline block mx-auto"
+                  >
+                    Geri Dön
+                  </button>
+                </motion.div>
+              )}
+
+              {/* Sub-State: Join Entry Form (Odaya Girme ekranı) */}
+              {landingSubState === 'JOIN_ENTRY' && (
+                <motion.form
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  onSubmit={handleJoinRoom}
+                  className="space-y-4"
+                >
+                  <input
+                    type="text"
+                    placeholder="6 Haneli Oda Kodu"
+                    maxLength={6}
+                    value={inputCode}
+                    onChange={(e) => setInputCode(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold tracking-widest uppercase text-xl"
+                  />
+                  <button
+                    type="submit"
+                    className="w-full py-3.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 transition duration-300 shadow-lg text-white"
+                  >
+                    Giriş Yap
+                  </button>
+                  
+                  <button
+                    type="button"
+                    onClick={() => setLandingSubState('CHOOSE')}
+                    className="text-xs text-slate-500 hover:underline block mx-auto"
+                  >
+                    Geri Dön
+                  </button>
+                </motion.form>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {/* SCREEN 2: LOBBY */}
+        {gameState === 'LOBBY' && (
+          <motion.div
+            key="lobby"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.02 }}
+            className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-8"
+          >
+            <div className="md:col-span-2 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-3xl p-6 shadow-2xl space-y-6">
+              <div className="flex justify-between items-center pb-4 border-b border-slate-800">
+                <div>
+                  <h2 className="text-xl font-extrabold text-indigo-400">Oyun Lobisi</h2>
+                  <p className="text-slate-400 text-xs mt-1">
+                    Kod: <span className="font-bold text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700">{roomCode}</span>
+                  </p>
+                </div>
+                
+                <div className="flex items-center gap-4">
+                  {isHost ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-400 font-semibold">Tur Sayısı:</span>
+                      <div className="flex bg-slate-800 p-1 rounded-xl border border-slate-700/80">
+                        {[5, 7, 10].map((rounds) => (
+                          <button
+                            key={rounds}
+                            onClick={() => ws.updateTotalRounds(rounds)}
+                            className={`px-3 py-1 text-xs font-bold rounded-lg transition-all duration-300 ${
+                              totalRounds === rounds
+                                ? 'bg-indigo-600 text-white shadow-md'
+                                : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            {rounds}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-450 font-semibold">
+                      Tur Sayısı: <strong className="text-indigo-400 bg-slate-800 px-2 py-1 rounded-lg border border-slate-700">{totalRounds}</strong>
+                    </span>
+                  )}
+                  
+                  <div className="text-slate-400 text-xs font-semibold">
+                    {players.length} / 10 Oyuncu
+                  </div>
+                </div>
+              </div>
+
+              {/* Avatar Picker */}
+              <div>
+                <h3 className="font-semibold text-sm text-slate-300 mb-3">Karakterini Seç:</h3>
+                <div className="grid grid-cols-5 gap-3">
+                  {[...Array(10)].map((_, i) => {
+                    const avatarId = i + 1;
+                    const isSelectedByMe = activePlayer?.avatar_id === avatarId;
+                    const isLocked = lockedAvatars.includes(avatarId);
+
+                    return (
+                      <button
+                        key={avatarId}
+                        onClick={() => !isLocked && handleAvatarClick(avatarId)}
+                        disabled={isLocked}
+                        className={`aspect-square rounded-2xl flex flex-col items-center justify-center relative font-bold transition-all duration-300 ${
+                          isSelectedByMe
+                            ? 'bg-gradient-to-br from-indigo-500 to-purple-600 border-2 border-indigo-400 text-white shadow-lg shadow-indigo-500/20 scale-105'
+                            : isLocked
+                            ? 'bg-slate-800/20 border border-slate-850 text-slate-600 cursor-not-allowed opacity-30 grayscale'
+                            : 'bg-slate-800/60 border border-slate-700 hover:border-slate-500 hover:bg-slate-750 text-slate-300'
+                        }`}
+                      >
+                        {/* High quality bitmoji vector avatar */}
+                        <img 
+                          src={getAvatarUrl(avatarId)} 
+                          alt={`Avatar ${avatarId}`}
+                          className="w-16 h-16 object-contain"
+                        />
+                        <span className="text-[10px] mt-1">#{avatarId}</span>
+                        {isLocked && (
+                          <span className="absolute inset-0 flex items-center justify-center bg-slate-950/60 rounded-2xl text-[10px] font-black text-rose-500 tracking-wider">
+                            KİLİTLİ
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex justify-end items-center pt-6 border-t border-slate-800">
+                {isHost ? (
+                  <button
+                    onClick={ws.startGame}
+                    className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white"
+                  >
+                    Oyunu Başlat 🚀
+                  </button>
+                ) : (
+                  <div className="text-xs font-semibold text-slate-400 bg-slate-850/60 px-4 py-2.5 rounded-xl border border-slate-700/40 animate-pulse">
+                    🎮 Kurucunun oyunu başlatması bekleniyor...
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <Scoreboard useSabotage={ws.useSabotage} />
+            </div>
+          </motion.div>
+        )}
+
+        {/* SCREEN 3: QUESTION (Guessing Phase) */}
+        {gameState === 'QUESTION' && (
+          <motion.div
+            key="question"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-8"
+          >
+            <div className="md:col-span-2 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-3xl p-8 shadow-2xl flex flex-col justify-between relative min-h-[400px]">
+              
+              {/* Question Header Info */}
+              <div className="flex justify-between items-center mb-4">
+                <span className="text-xs bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-indigo-400 font-bold">
+                  TUR {currentRound} / {totalRounds}
+                </span>
+                
+                {/* Timer Circle */}
+                <div className={`w-12 h-12 rounded-full border-2 flex items-center justify-center font-black text-lg ${
+                  timeLeft <= 5 ? 'border-rose-500 text-rose-500 animate-pulse' : 'border-indigo-500 text-indigo-400'
+                }`}>
+                  {timeLeft}
+                </div>
+              </div>
+
+              {/* Question Body */}
+              <div className="my-8 text-center space-y-4">
+                <h2 className="text-2xl md:text-3xl font-black text-slate-100 tracking-tight leading-snug">
+                  {currentQuestion || "Soru Yükleniyor..."}
+                </h2>
+              </div>
+
+              {/* Form Input Guess */}
+              <form onSubmit={handleSendGuess} className="space-y-4">
+                <div className="flex gap-3">
+                  <input
+                    type="number"
+                    step="any"
+                    disabled={hasGuessedThisRound}
+                    placeholder={hasGuessedThisRound ? "Tahminin Kilitlendi" : "Tahmininizi yazın..."}
+                    value={guessVal}
+                    onChange={(e) => setGuessVal(e.target.value)}
+                    className="flex-1 px-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-center font-bold text-xl"
+                  />
+                  <button
+                    type="submit"
+                    disabled={hasGuessedThisRound || guessVal === ''}
+                    className={`px-8 rounded-xl font-bold transition duration-300 shadow-md ${
+                      hasGuessedThisRound
+                        ? 'bg-emerald-600/30 text-emerald-400 border border-emerald-500/20 cursor-not-allowed'
+                        : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                    }`}
+                  >
+                    {hasGuessedThisRound ? 'Kilitlendi' : 'Tahmin Et'}
+                  </button>
+                </div>
+
+                {/* Kesin Doğru Joker */}
+                {activePlayer?.exact_correct_count > 0 && !hasGuessedThisRound && (
+                  <button
+                    type="button"
+                    onClick={handleUseExactCorrect}
+                    className="w-full py-2.5 rounded-xl font-bold bg-amber-600 hover:bg-amber-500 text-white text-xs tracking-wider uppercase transition duration-300"
+                  >
+                    🎯 Kesin Doğru Jokerini Kullan! ({activePlayer.exact_correct_count})
+                  </button>
+                )}
+              </form>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <Scoreboard useSabotage={ws.useSabotage} />
+            </div>
+          </motion.div>
+        )}
+
+        {/* SCREEN 4: TIMELINE (Round Results) */}
+        {gameState === 'TIMELINE' && (
+          <motion.div
+            key="timeline"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.02 }}
+            className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-8"
+          >
+            <div className="md:col-span-2 bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-3xl p-8 shadow-2xl flex flex-col justify-between min-h-[450px]">
+              <div>
+                <h2 className="text-xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">Tur Sonuçları</h2>
+                <p className="text-slate-400 text-xs mt-1">Tahminlerin doğru cevaba yakınlığına göre sıralaması</p>
+              </div>
+
+              {/* Correct Answer Glow Box */}
+              <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-2xl p-5 text-center shadow-lg my-3">
+                <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block mb-1">Doğru Cevap</span>
+                <span className="text-3xl font-black text-emerald-300 drop-shadow-[0_0_15px_rgba(16,185,129,0.25)]">
+                  {correctAnswer}
+                </span>
+              </div>
+
+              {/* Sorted Predictions Cards */}
+              <div className="space-y-2.5 my-4 overflow-y-auto max-h-[300px] pr-1">
+                {[...guesses]
+                  .sort((a, b) => Math.abs(a.value - correctAnswer) - Math.abs(b.value - correctAnswer))
+                  .map((guess, idx) => {
+                    const diff = guess.value - correctAnswer;
+                    const isExact = diff === 0;
+                    // Format diff with + / - and truncate float decimals nicely
+                    const formattedDiff = isExact 
+                      ? 'Tam İsabet!' 
+                      : (diff > 0 ? `+${diff.toFixed(1).replace('.0', '')}` : `${diff.toFixed(1).replace('.0', '')}`);
+                    const isBest = idx === 0;
+
+                    return (
+                      <motion.div
+                        key={idx}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: idx * 0.25, type: 'spring', stiffness: 90 }}
+                        className={`flex items-center justify-between p-3.5 rounded-xl border transition-all duration-300 ${
+                          isBest
+                            ? 'bg-indigo-950/30 border-indigo-500/40 shadow-lg shadow-indigo-950/20 ring-1 ring-indigo-500/10'
+                            : 'bg-slate-900/40 border-slate-800/80 hover:bg-slate-900/70'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className={`font-black text-xs w-5 text-center ${isBest ? 'text-indigo-400 text-sm' : 'text-slate-500'}`}>
+                            {idx + 1}.
+                          </span>
+                          <img 
+                            src={getAvatarUrl(guess.avatar_id)} 
+                            alt={guess.username}
+                            className="w-10 h-10 object-contain bg-slate-800 border border-slate-700 rounded-full shadow-inner"
+                          />
+                          <div>
+                            <span className="font-bold text-sm block text-slate-200">{guess.username}</span>
+                            <span className="text-xs text-slate-400">
+                              Tahmin: <strong className="text-slate-200 font-semibold">{guess.value}</strong>
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="text-right">
+                          <span className={`inline-block px-3 py-1 rounded-full text-xs font-black tracking-wide ${
+                            isExact 
+                              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 animate-pulse'
+                              : diff > 0
+                              ? 'bg-rose-500/15 text-rose-400 border border-rose-500/25'
+                              : 'bg-blue-500/15 text-blue-400 border border-blue-500/25'
+                          }`}>
+                            {formattedDiff}
+                          </span>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+              </div>
+
+              <div className="flex justify-between items-center">
+                <span className="text-xs text-slate-400">Sonraki tur bekleniyor...</span>
+                
+                {isHost && (
+                  <button
+                    onClick={ws.nextRound}
+                    className="px-6 py-2.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 shadow-md"
+                  >
+                    Sonraki Tura Geç
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <Scoreboard useSabotage={ws.useSabotage} />
+            </div>
+          </motion.div>
+        )}
+
+        {/* SCREEN 5: FINISHED (Leaderboard podium) */}
+        {gameState === 'FINISHED' && (
+          <motion.div
+            key="finished"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="w-full max-w-xl bg-slate-900/60 backdrop-blur-md border border-slate-800/80 rounded-3xl p-8 shadow-2xl text-center space-y-6"
+          >
+            <div>
+              <span className="text-6xl">🏆</span>
+              <h1 className="text-3xl font-black mt-3 bg-clip-text text-transparent bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-500">
+                OYUN BİTTİ!
+              </h1>
+              <p className="text-slate-400 text-xs mt-1">Şampiyonlar Kürsüsü</p>
+            </div>
+
+            <div className="space-y-3 my-6">
+              {leaderboard.map((player, rank) => {
+                const colors = [
+                  'from-yellow-400/20 to-yellow-600/10 border-yellow-500/40',
+                  'from-slate-400/20 to-slate-600/10 border-slate-400/30',
+                  'from-amber-600/20 to-amber-700/10 border-amber-600/30'
+                ];
+                const podiumColor = colors[rank] || 'from-slate-800/30 to-slate-800/10 border-slate-800/50';
+
+                return (
+                  <div
+                    key={player.id}
+                    className={`flex items-center justify-between p-3 rounded-2xl border bg-gradient-to-r ${podiumColor}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="font-black text-lg w-6">
+                        {rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `${rank + 1}.`}
+                      </span>
+                      <img 
+                        src={getAvatarUrl(player.avatar_id)} 
+                        alt={player.username}
+                        className="w-8 h-8 object-contain bg-slate-700 rounded-full"
+                      />
+                      <span className="font-bold text-sm text-slate-100">{player.username}</span>
+                    </div>
+                    
+                    <span className="font-black text-indigo-400">{player.score} Puan</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              onClick={() => {
+                setLandingSubState('CHOOSE');
+                setGameState('LANDING');
+              }}
+              className="px-6 py-3 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 w-full"
+            >
+              Ana Sayfaya Dön
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <SmokeBombEffect />
+    </div>
+  );
+}
