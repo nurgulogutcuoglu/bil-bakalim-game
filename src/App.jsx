@@ -46,11 +46,15 @@ export default function App() {
   const [generatedCode, setGeneratedCode] = useState('');
   const [copyStatus, setCopyStatus] = useState('Kopyala');
 
-  // Open shared invitation links such as /room/ABC123 directly on the join form.
+  // Open shared invitation links such as /?room=ABC123 or /room/ABC123 directly on the join form.
   useEffect(() => {
-    const roomMatch = window.location.pathname.match(/^\/room\/([a-zA-Z0-9]{6})\/?$/);
-    if (roomMatch) {
-      setInputCode(roomMatch[1].toUpperCase());
+    const urlParams = new URLSearchParams(window.location.search);
+    const queryRoom = urlParams.get('room');
+    const pathMatch = window.location.pathname.match(/^\/room\/([a-zA-Z0-9]{6})\/?$/);
+    const targetCode = queryRoom ? queryRoom.toUpperCase() : (pathMatch ? pathMatch[1].toUpperCase() : null);
+
+    if (targetCode && targetCode.length === 6) {
+      setInputCode(targetCode);
       setLandingSubState('JOIN_ENTRY');
     }
   }, []);
@@ -138,16 +142,23 @@ export default function App() {
     setPlayers(players.map(p => String(p.id) === String(activePlayerId) ? { ...p, avatar_id: avatarId } : p));
   };
 
+  const getInviteUrl = (code) => {
+    const target = code || generatedCode || roomCode;
+    return `${window.location.origin}/?room=${target}`;
+  };
+
   const handleCopyCode = () => {
-    navigator.clipboard.writeText(generatedCode);
-    setCopyStatus('Kopyalandı! ✓');
+    const link = getInviteUrl(generatedCode || roomCode);
+    navigator.clipboard.writeText(link);
+    setCopyStatus('Link Kopyalandı! ✓');
     setTimeout(() => setCopyStatus('Kopyala'), 2000);
   };
 
   const handleCopyLink = () => {
-    const inviteLink = `${window.location.origin}/room/${generatedCode}`;
-    navigator.clipboard.writeText(inviteLink);
-    alert("Davet linki kopyalandı!");
+    const link = getInviteUrl(generatedCode || roomCode);
+    navigator.clipboard.writeText(link);
+    setCopyStatus('Davet Linki Kopyalandı! ✓');
+    setTimeout(() => setCopyStatus('Davet Linkini Paylaş'), 2000);
   };
 
   // Skip lobby check and trigger question mode directly when ready is pressed
@@ -327,8 +338,16 @@ export default function App() {
               <div className="flex justify-between items-center pb-4 border-b border-slate-800">
                 <div>
                   <h2 className="text-xl font-extrabold text-indigo-400">Oyun Lobisi</h2>
-                  <p className="text-slate-400 text-xs mt-1">
+                  <p className="text-slate-400 text-xs mt-1 flex items-center gap-2">
                     Kod: <span className="font-bold text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700">{roomCode}</span>
+                    <button
+                      type="button"
+                      onClick={handleCopyLink}
+                      className="px-2.5 py-1 text-[11px] font-bold bg-indigo-600/80 hover:bg-indigo-500 rounded border border-indigo-500/40 text-white transition flex items-center gap-1"
+                      title="Oda davet linkini kopyala"
+                    >
+                      🔗 Linki Kopyala
+                    </button>
                   </p>
                 </div>
                 

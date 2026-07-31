@@ -44,12 +44,21 @@ export const useWebSocket = () => {
 
     isConnectingRef.current = true;
 
-    // Use same-origin proxy when local, direct backend tunnel when remote
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    // Use local Django server during development or when accessing via local IP/localhost
+    const isLocal =
+      import.meta.env.DEV ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      /^192\.168\.\d+\.\d+$/.test(window.location.hostname) ||
+      /^172\.(1[6-9]|2[0-9]|3[0-1])\.\d+\.\d+$/.test(window.location.hostname) ||
+      /^10\.\d+\.\d+\.\d+$/.test(window.location.hostname) ||
+      window.location.hostname.endsWith('.local');
+
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsBaseUrl = import.meta.env.VITE_WS_BASE_URL || 'wss://bil-bakalim-ws-nurgul.onrender.com';
     const wsUrl = isLocal
-      ? `ws://127.0.0.1:8000/ws/game/${roomCode}/`
-      : `wss://9e3920c20141a7.lhr.life/ws/game/${roomCode}/`;
+      ? `${wsProtocol}//${window.location.hostname}:8000/ws/game/${roomCode}/`
+      : `${wsBaseUrl}/ws/game/${roomCode}/`;
     
     console.log('[WS] Connecting to', wsUrl);
     socketRef.current = new WebSocket(wsUrl);
@@ -177,6 +186,9 @@ export const useWebSocket = () => {
   const startGame = () => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({ type: 'start_game' }));
+    } else {
+      console.warn('[WS] Cannot start game: socket state is', socketRef.current?.readyState);
+      alert('Sunucu bağlantısı henüz tamamlanmadı veya kopmuş olabilir. Lütfen sayfayı yenileyip tekrar deneyin.');
     }
   };
 
