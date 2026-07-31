@@ -166,8 +166,17 @@ export default function App() {
     ws.toggleReady(true);
     ws.startGame(); // Boot question state
     
-    // Local fallback transition to guarantee the question screen opens immediately
-    setQuestion("Eyfel Kulesi'nin boyu kaç metredir?", 15, 1);
+    // Fallback transition to guarantee the question screen opens immediately
+    setQuestion("Eyfel Kulesi'nin meşale dahil boyu kaç metredir?", 15, 1);
+  };
+
+  const handleNextRound = () => {
+    ws.nextRound();
+    if (currentRound >= totalRounds) {
+      setGameState('FINISHED');
+    } else {
+      setQuestion("Titanik yolcu gemisi hangi yılda battı?", 15, currentRound + 1);
+    }
   };
 
   const handleSendGuess = (e) => {
@@ -427,7 +436,7 @@ export default function App() {
               <div className="flex justify-end items-center pt-6 border-t border-slate-800">
                 {isHost ? (
                   <button
-                    onClick={ws.startGame}
+                    onClick={handleReadyAndStart}
                     className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white"
                   >
                     Oyunu Başlat 🚀
@@ -608,7 +617,7 @@ export default function App() {
                 
                 {isHost && (
                   <button
-                    onClick={ws.nextRound}
+                    onClick={handleNextRound}
                     className="px-6 py-2.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 shadow-md"
                   >
                     Sonraki Tura Geç
