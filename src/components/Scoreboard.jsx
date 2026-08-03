@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
+import { Avatar } from './Avatar';
 
 export const Scoreboard = ({ useSabotage }) => {
   const players = useGameStore((state) => state.players);
@@ -26,7 +27,7 @@ export const Scoreboard = ({ useSabotage }) => {
   };
 
   return (
-    <div className="relative max-w-sm w-full bg-slate-900/85 backdrop-blur-md rounded-2xl border border-slate-700/50 p-4 shadow-2xl text-white">
+    <div className="relative max-w-sm w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl text-white">
       {/* Header */}
       <div className="flex justify-between items-center mb-4">
         <h3 className="font-bold text-lg text-slate-100 flex items-center gap-2">
@@ -37,7 +38,7 @@ export const Scoreboard = ({ useSabotage }) => {
         {activePlayer && activePlayer.smoke_bombs_count > 0 && (
           <button
             onClick={handleSabotageClick}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-300 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ${
               isTargetingMode
                 ? 'bg-rose-600 hover:bg-rose-700 animate-pulse text-white'
                 : 'bg-indigo-600 hover:bg-indigo-500 text-white'
@@ -61,24 +62,16 @@ export const Scoreboard = ({ useSabotage }) => {
             <div
               key={player.id}
               onClick={() => canBeTargeted && executeSabotage(player.id)}
-              className={`flex items-center justify-between p-2 rounded-xl transition-all duration-300 ${
-                isSelf ? 'bg-indigo-600/20 border border-indigo-500/30' : 'bg-slate-800/40 hover:bg-slate-800/60'
+              className={`flex items-center justify-between p-2.5 rounded-xl transition-colors duration-150 ${
+                isSelf ? 'bg-indigo-950/40 border border-indigo-500/40' : 'bg-slate-800/50 hover:bg-slate-800/80'
               } ${
-                canBeTargeted ? 'cursor-crosshair border-rose-500/80 scale-102 ring-2 ring-rose-500/50 hover:bg-rose-950/40' : ''
+                canBeTargeted ? 'cursor-crosshair border-rose-500/80 ring-2 ring-rose-500/50 hover:bg-rose-950/40' : ''
               }`}
             >
               {/* Left Side: Avatar & Name */}
               <div className="flex items-center gap-3">
-                <div className="relative w-9 h-9 rounded-full bg-slate-750 border-2 border-slate-600/80 overflow-hidden flex items-center justify-center">
-                  {player.avatar_id ? (
-                    <img 
-                      src={`https://api.dicebear.com/7.x/avataaars/svg?seed=Avatar${player.avatar_id}`} 
-                      alt="Avatar"
-                      className="w-full h-full object-contain"
-                    />
-                  ) : (
-                    <span className="font-bold text-xs">?</span>
-                  )}
+                <div className="relative w-9 h-9 rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+                  <Avatar avatarId={player.avatar_id} className="w-full h-full" alt={player.username} />
                   {player.streak >= 2 && (
                     <span className="absolute -bottom-1 -right-1 text-xs">🔥</span>
                   )}
@@ -89,7 +82,7 @@ export const Scoreboard = ({ useSabotage }) => {
                       {player.username} {isSelf && <span className="text-[10px] bg-slate-700 px-1.5 py-0.5 rounded text-slate-300">Sen</span>}
                     </span>
                     {hasGuessed && (
-                      <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-bold animate-pulse">
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-bold">
                         ✓ OK
                       </span>
                     )}

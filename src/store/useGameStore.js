@@ -24,11 +24,21 @@ export const useGameStore = create((set, get) => ({
   leaderboard: [],
   guessedPlayerIds: [],
   
+  // Connection and Server config state
+  connectionStatus: 'DISCONNECTED', // DISCONNECTED, CONNECTING, CONNECTED, ERROR
+  connectionErrorMsg: '',
+  customServerUrl: localStorage.getItem('custom_backend_url') || '',
+
   // Local active effects (Sabotage)
   isSmokeScreened: false,
   smokeScreenDuration: 5,
 
   // Actions
+  setConnectionStatus: (status, errorMsg = '') => set({ connectionStatus: status, connectionErrorMsg: errorMsg }),
+  setCustomServerUrl: (url) => {
+    localStorage.setItem('custom_backend_url', url);
+    set({ customServerUrl: url });
+  },
   setRoomCode: (code) => set({ roomCode: code.toUpperCase() }),
   setUsername: (name) => set({ username: name }),
   setPlayers: (players) => set({ players }),

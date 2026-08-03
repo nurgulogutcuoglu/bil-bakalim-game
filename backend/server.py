@@ -112,7 +112,10 @@ async def application(scope, receive, send):
                 continue
             event_type = data.get("type")
 
-            if event_type == "join_room":
+            if event_type == "ping":
+                await send_json(send, {"type": "pong"})
+
+            elif event_type == "join_room":
                 username = str(data.get("username", "Oyuncu")).strip()[:50] or "Oyuncu"
                 player_id = next(player_ids)
                 used_avatars = {player["avatar_id"] for player in room["players"].values()}
@@ -206,5 +209,5 @@ async def application(scope, receive, send):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run("server:application", host="0.0.0.0", port=port)
+    uvicorn.run(application, host="0.0.0.0", port=port)
 

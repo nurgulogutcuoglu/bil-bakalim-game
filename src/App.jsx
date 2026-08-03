@@ -4,6 +4,7 @@ import { useGameStore } from './store/useGameStore';
 import { useWebSocket } from './hooks/useWebSocket';
 import { Scoreboard } from './components/Scoreboard';
 import { SmokeBombEffect } from './components/SmokeBombEffect';
+import { Avatar } from './components/Avatar';
 
 const QUESTIONS = [
   { text: "Eyfel Kulesi'nin meşale dahil boyu kaç metredir?", answer: 330 },
@@ -35,6 +36,11 @@ export default function App() {
   const exactCorrectValue = useGameStore((state) => state.exactCorrectValue);
   const leaderboard = useGameStore((state) => state.leaderboard);
 
+  const connectionStatus = useGameStore((state) => state.connectionStatus);
+  const connectionErrorMsg = useGameStore((state) => state.connectionErrorMsg);
+  const customServerUrl = useGameStore((state) => state.customServerUrl);
+  const setCustomServerUrl = useGameStore((state) => state.setCustomServerUrl);
+
   const setRoomCode = useGameStore((state) => state.setRoomCode);
   const setUsername = useGameStore((state) => state.setUsername);
   const setPlayers = useGameStore((state) => state.setPlayers);
@@ -60,6 +66,10 @@ export default function App() {
   const [generatedCode, setGeneratedCode] = useState('');
   const [copyStatus, setCopyStatus] = useState('Kopyala');
 
+  // Server settings modal state
+  const [showServerSettings, setShowServerSettings] = useState(false);
+  const [tempServerUrl, setTempServerUrl] = useState(customServerUrl);
+
   // Open shared invitation links such as /?room=ABC123 or /room/ABC123 directly on the join form.
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -80,14 +90,12 @@ export default function App() {
 
   // Timer Tick
   useEffect(() => {
-    let interval = null;
-    if (gameState === 'QUESTION' && timeLeft > 0) {
-      interval = setInterval(() => {
-        decrementTime();
-      }, 1000);
-    }
+    if (gameState !== 'QUESTION') return;
+    const interval = setInterval(() => {
+      decrementTime();
+    }, 1000);
     return () => clearInterval(interval);
-  }, [gameState, timeLeft, decrementTime]);
+  }, [gameState, decrementTime]);
 
   // When timer hits 0 during QUESTION state, automatically transition to TIMELINE phase
   useEffect(() => {
@@ -239,6 +247,117 @@ export default function App() {
     <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-4 font-sans relative overflow-hidden">
       {/* Background visual styles */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(99,102,241,0.06)_0%,rgba(0,0,0,0)_70%)] pointer-events-none" />
+
+      {/* Top Header bar with connection status & server settings */}
+      <div className="absolute top-4 left-4 right-4 flex justify-between items-center z-40 pointer-events-auto">
+        <div className="flex items-center gap-2">
+          {connectionStatus === 'CONNECTED' && (
+            <span className="px-3 py-1 text-xs font-bold bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 rounded-full flex items-center gap-1.5 shadow-md">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Sunucuya Bağlı
+            </span>
+          )}
+          {connectionStatus === 'CONNECTING' && (
+            <span className="px-3 py-1 text-xs font-bold bg-amber-950/80 border border-amber-500/30 text-amber-400 rounded-full flex items-center gap-1.5 shadow-md">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
+              {connectionErrorMsg || 'Sunucuya Bağlanılıyor...'}
+            </span>
+          )}
+          {(connectionStatus === 'DISCONNECTED' || connectionStatus === 'ERROR') && (
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 text-xs font-bold bg-rose-950/80 border border-rose-500/30 text-rose-400 rounded-full flex items-center gap-1.5 shadow-md">
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                {connectionErrorMsg || 'Bağlantı Yok'}
+              </span>
+              <button
+                type="button"
+                onClick={ws.reconnect}
+                className="px-2.5 py-1 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 rounded-full text-white transition shadow-md"
+              >
+                🔄 Yeniden Dene
+              </button>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setTempServerUrl(customServerUrl);
+            setShowServerSettings(true);
+          }}
+          className="px-3 py-1.5 text-xs font-bold bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 text-slate-300 rounded-xl transition flex items-center gap-1.5 shadow-md cursor-pointer"
+          title="Sunucu Ayarları"
+        >
+          ⚙️ Sunucu Ayarları
+        </button>
+      </div>
+
+      {/* Server Settings Modal */}
+      {showServerSettings && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5"
+          >
+            <div className="flex justify-between items-center pb-3 border-b border-slate-800">
+              <h3 className="font-extrabold text-lg text-indigo-400 flex items-center gap-2">
+                ⚙️ Sunucu Ayarları
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowServerSettings(false)}
+                className="text-slate-400 hover:text-white font-bold text-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <label className="text-xs text-slate-300 font-semibold block">
+                Render / WebSocket Sunucu Adresi (URL):
+              </label>
+              <input
+                type="text"
+                placeholder="Örn: wss://bil-bakalim-ws-nurgul.onrender.com"
+                value={tempServerUrl}
+                onChange={(e) => setTempServerUrl(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-sm"
+              />
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                Render'da açtığınız Python Web Service adresinizi (örn: <code className="text-indigo-300 font-mono">wss://bil-bakalim-ws-nurgul.onrender.com</code>) buraya yazabilirsiniz.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomServerUrl('');
+                  setTempServerUrl('');
+                  ws.reconnect();
+                  setShowServerSettings(false);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-750 text-slate-300 border border-slate-700 transition cursor-pointer"
+              >
+                Varsayılana Sıfırla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCustomServerUrl(tempServerUrl.trim());
+                  ws.reconnect();
+                  setShowServerSettings(false);
+                }}
+                className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-md cursor-pointer"
+              >
+                Kaydet ve Bağlan
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
 
@@ -451,10 +570,10 @@ export default function App() {
                         }`}
                       >
                         {/* High quality bitmoji vector avatar */}
-                        <img 
-                          src={getAvatarUrl(avatarId)} 
+                        <Avatar 
+                          avatarId={avatarId}
+                          className="w-14 h-14"
                           alt={`Avatar ${avatarId}`}
-                          className="w-16 h-16 object-contain"
                         />
                         <span className="text-[10px] mt-1">#{avatarId}</span>
                         {isLocked && (
@@ -613,10 +732,10 @@ export default function App() {
                           <span className={`font-black text-xs w-5 text-center ${isBest ? 'text-indigo-400 text-sm' : 'text-slate-500'}`}>
                             {idx + 1}.
                           </span>
-                          <img 
-                            src={getAvatarUrl(guess.avatar_id)} 
+                          <Avatar 
+                            avatarId={guess.avatar_id} 
                             alt={guess.username}
-                            className="w-10 h-10 object-contain bg-slate-800 border border-slate-700 rounded-full shadow-inner"
+                            className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 shrink-0"
                           />
                           <div>
                             <span className="font-bold text-sm block text-slate-200">{guess.username}</span>
@@ -697,10 +816,10 @@ export default function App() {
                       <span className="font-black text-lg w-6">
                         {rank === 0 ? '🥇' : rank === 1 ? '🥈' : rank === 2 ? '🥉' : `${rank + 1}.`}
                       </span>
-                      <img 
-                        src={getAvatarUrl(player.avatar_id)} 
+                      <Avatar 
+                        avatarId={player.avatar_id} 
                         alt={player.username}
-                        className="w-8 h-8 object-contain bg-slate-700 rounded-full"
+                        className="w-8 h-8 bg-slate-700 rounded-full shrink-0"
                       />
                       <span className="font-bold text-sm text-slate-100">{player.username}</span>
                     </div>
