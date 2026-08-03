@@ -60,6 +60,7 @@ export default function App() {
   const [inputCode, setInputCode] = useState('');
   const [guessVal, setGuessVal] = useState('');
   const [hasGuessedThisRound, setHasGuessedThisRound] = useState(false);
+  const [timelineCountdown, setTimelineCountdown] = useState(6);
 
   // Landing Page Sub-states: 'CHOOSE', 'CREATING_CODE', 'JOIN_ENTRY'
   const [landingSubState, setLandingSubState] = useState('CHOOSE');
@@ -96,6 +97,17 @@ export default function App() {
     }, 1000);
     return () => clearInterval(interval);
   }, [gameState, decrementTime]);
+
+  // Live countdown timer for TIMELINE results phase (6, 5, 4, 3, 2, 1, 0)
+  useEffect(() => {
+    if (gameState === 'TIMELINE') {
+      setTimelineCountdown(6);
+      const interval = setInterval(() => {
+        setTimelineCountdown((prev) => Math.max(0, prev - 1));
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [gameState]);
 
   // When timer hits 0 during QUESTION state, automatically transition to TIMELINE phase
   useEffect(() => {
@@ -795,9 +807,11 @@ export default function App() {
               </div>
 
               <div className="flex justify-between items-center pt-2">
-                <span className="text-xs text-slate-400 flex items-center gap-1.5">
+                <span className="text-xs text-slate-400 flex items-center gap-1.5 font-medium">
                   <span className="w-2 h-2 rounded-full bg-indigo-400 animate-ping" />
-                  Sonraki tura 6 saniye sonra otomatik geçilecek...
+                  {timelineCountdown > 0
+                    ? `Sonraki tura ${timelineCountdown} saniye sonra otomatik geçilecek...`
+                    : `Sonraki tura geçiliyor...`}
                 </span>
                 
                 <button
