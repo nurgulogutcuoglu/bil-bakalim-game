@@ -142,14 +142,19 @@ async def finish_round(room):
         if player:
             player["score"] += max(10 - rank * 2, 1)
 
+            # Tur 1.si (En iyi tahmin yapan)
             if rank == 0:
                 player["streak"] += 1
-                # Ya tek tur 1.liği (Sis Bombası) YA DA üst üste 2. tur 1.liği combo (Kesin Doğru Jokeri)
                 if player["streak"] >= 2:
-                    player["exact_correct_count"] += 1
+                    # 2 el üst üste 1.lik: Nokta Atış Jokeri verilir, Sis Bombası sıfırlanır
+                    player["smoke_bombs_count"] = 0
+                    player["exact_correct_count"] = 1
                 else:
-                    player["smoke_bombs_count"] += 1
+                    # 1 el 1.lik: Sis Bombası verilir, Nokta Atış sıfırlanır
+                    player["smoke_bombs_count"] = 1
+                    player["exact_correct_count"] = 0
             else:
+                # 1. olamayınca galibiyet serisi sıfırlanır
                 player["streak"] = 0
 
     await broadcast(room, {
@@ -279,7 +284,10 @@ async def application(scope, receive, send):
             elif event_type == "use_sabotage" and client["player_id"] in room["players"]:
                 attacker = room["players"][client["player_id"]]
                 if attacker["smoke_bombs_count"] > 0:
-                    attacker["smoke_bombs_count"] -= 1
+                    # Joker harcandığında joker sayıları ve serisi 0'a sıfırlanır
+                    attacker["smoke_bombs_count"] = 0
+                    attacker["exact_correct_count"] = 0
+                    attacker["streak"] = 0
                     target_id = data.get("target_id")
                     await broadcast(room, {
                         "type": "sabotage_triggered",
@@ -293,7 +301,10 @@ async def application(scope, receive, send):
             elif event_type == "use_exact_correct_joker" and client["player_id"] in room["players"] and room["question"]:
                 player = room["players"][client["player_id"]]
                 if player["exact_correct_count"] > 0:
-                    player["exact_correct_count"] -= 1
+                    # Joker harcandığında joker sayıları ve serisi 0'a sıfırlanır
+                    player["exact_correct_count"] = 0
+                    player["smoke_bombs_count"] = 0
+                    player["streak"] = 0
                     await send_json(send, {"type": "exact_correct_success", "correct_value": room["question"][1]})
                     await broadcast_lobby(room)
 
