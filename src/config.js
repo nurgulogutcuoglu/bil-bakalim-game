@@ -5,14 +5,21 @@ export const DEFAULT_PROD_WS = import.meta.env.VITE_WS_BASE_URL || "wss://bil-ba
 
 // Helper function to resolve the target WebSocket URL
 export function getWebSocketUrl(roomCode, customUrl = null) {
+  const isProdHost = window.location.hostname.endsWith('onrender.com');
+
   if (customUrl && customUrl.trim()) {
     let cleanUrl = customUrl.trim().replace(/\/+$/, '');
-    if (!cleanUrl.startsWith('ws://') && !cleanUrl.startsWith('wss://')) {
-      cleanUrl = cleanUrl.startsWith('https://') 
-        ? cleanUrl.replace('https://', 'wss://') 
-        : cleanUrl.replace('http://', 'ws://');
+    const isCustomLocal = cleanUrl.includes('localhost') || cleanUrl.includes('127.0.0.1');
+
+    // Ignore saved localhost custom URLs when running on live production site
+    if (!isProdHost || !isCustomLocal) {
+      if (!cleanUrl.startsWith('ws://') && !cleanUrl.startsWith('wss://')) {
+        cleanUrl = cleanUrl.startsWith('https://') 
+          ? cleanUrl.replace('https://', 'wss://') 
+          : cleanUrl.replace('http://', 'ws://');
+      }
+      return `${cleanUrl}/ws/game/${roomCode}/`;
     }
-    return `${cleanUrl}/ws/game/${roomCode}/`;
   }
 
   const isLocal =

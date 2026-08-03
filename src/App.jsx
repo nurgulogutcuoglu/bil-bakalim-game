@@ -587,8 +587,41 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Connected Players List in Lobby */}
+              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
+                <h3 className="font-semibold text-xs text-indigo-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                  <span>👥 Lobideki Oyuncular ({players.length}):</span>
+                  {players.length < 2 && (
+                    <span className="text-[11px] text-amber-400 font-normal">Diğer oyuncunun katılması bekleniyor...</span>
+                  )}
+                </h3>
+                <div className="flex flex-wrap gap-2.5">
+                  {players.map((p) => {
+                    const isSelf = String(p.id) === String(activePlayerId);
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold ${
+                          isSelf
+                            ? 'bg-indigo-600/30 border-indigo-500/50 text-indigo-200'
+                            : 'bg-slate-800/80 border-slate-700 text-slate-200'
+                        }`}
+                      >
+                        <Avatar avatarId={p.avatar_id} className="w-6 h-6 rounded-full" alt={p.username} />
+                        <span>{p.username}</span>
+                        {p.is_host && <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">Kurucu</span>}
+                        {isSelf && <span className="text-[10px] bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded">Sen</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Action Buttons */}
-              <div className="flex justify-end items-center pt-6 border-t border-slate-800">
+              <div className="flex justify-between items-center pt-6 border-t border-slate-800">
+                <span className="text-xs text-slate-400">
+                  {players.length > 1 ? '🎉 Oyuncular hazır! Oyunu başlatabilirsiniz.' : '⚠️ En az 1 arkadaşınız daha girince oyuna başlayın!'}
+                </span>
                 <button
                   onClick={handleReadyAndStart}
                   className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white hover:scale-105 active:scale-95 cursor-pointer"
