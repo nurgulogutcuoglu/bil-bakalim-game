@@ -143,7 +143,7 @@ async def application(scope, receive, send):
                 player = {
                     "id": player_id, "username": username, "avatar_id": avatar_id,
                     "is_host": not room["players"], "is_ready": False, "score": 0,
-                    "streak": 0, "smoke_bombs_count": 1, "exact_correct_count": 1,
+                    "streak": 0, "smoke_bombs_count": 0, "exact_correct_count": 0,
                 }
                 room["players"][player_id] = player
                 client["player_id"] = player_id
