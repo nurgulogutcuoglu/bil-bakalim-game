@@ -84,9 +84,16 @@ async def round_timer(room):
 
 
 async def application(scope, receive, send):
+    if scope["type"] == "http":
+        await send({
+            "type": "http.response.start",
+            "status": 200,
+            "headers": [(b"content-type", b"text/plain")],
+        })
+        await send({"type": "http.response.body", "body": b"WebSocket Server Running"})
+        return
+
     if scope["type"] != "websocket":
-        await send({"type": "http.response.start", "status": 404, "headers": []})
-        await send({"type": "http.response.body", "body": b"Not found"})
         return
 
     path = scope.get("path", "").strip("/").split("/")
@@ -209,5 +216,4 @@ async def application(scope, receive, send):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run(application, host="0.0.0.0", port=port)
-
+    uvicorn.run(application, host="0.0.0.0", port=port, ws="websockets")
