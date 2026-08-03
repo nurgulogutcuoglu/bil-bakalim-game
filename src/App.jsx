@@ -794,17 +794,18 @@ export default function App() {
                   })}
               </div>
 
-              <div className="flex justify-between items-center">
-                <span className="text-xs text-slate-400">Sonraki tur bekleniyor...</span>
+              <div className="flex justify-between items-center pt-2">
+                <span className="text-xs text-slate-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-indigo-400 animate-ping" />
+                  Sonraki tura 6 saniye sonra otomatik geçilecek...
+                </span>
                 
-                {isHost && (
-                  <button
-                    onClick={handleNextRound}
-                    className="px-6 py-2.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 shadow-md"
-                  >
-                    Sonraki Tura Geç
-                  </button>
-                )}
+                <button
+                  onClick={handleNextRound}
+                  className="px-6 py-2.5 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 shadow-md cursor-pointer hover:scale-105 active:scale-95"
+                >
+                  Sonraki Tura Geç 🚀
+                </button>
               </div>
             </div>
 

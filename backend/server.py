@@ -51,6 +51,27 @@ def new_room():
     }
 
 
+async def advance_to_next_round(room):
+    if room["timer"]:
+        room["timer"].cancel()
+
+    if room["round"] >= room["total_rounds"]:
+        leaderboard = sorted(
+            (player_payload(player) for player in room["players"].values()),
+            key=lambda player: player["score"], reverse=True,
+        )
+        await broadcast(room, {"type": "game_finished", "leaderboard": leaderboard})
+    else:
+        room["round"] += 1
+        room["guesses"] = {}
+        room["question"] = random.choice(QUESTIONS)
+        await broadcast(room, {
+            "type": "new_round", "question": room["question"][0],
+            "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
+        })
+        room["timer"] = asyncio.create_task(round_timer(room))
+
+
 async def finish_round(room):
     if room["question"] is None:
         return
@@ -86,12 +107,23 @@ async def finish_round(room):
         "players": [player_payload(player) for player in room["players"].values()],
     })
     room["question"] = None
+    if room["timer"]:
+        room["timer"].cancel()
+    room["timer"] = asyncio.create_task(timeline_timer(room))
 
 
 async def round_timer(room):
     try:
         await asyncio.sleep(15)
         await finish_round(room)
+    except asyncio.CancelledError:
+        pass
+
+
+async def timeline_timer(room):
+    try:
+        await asyncio.sleep(6)
+        await advance_to_next_round(room)
     except asyncio.CancelledError:
         pass
 
@@ -215,21 +247,7 @@ async def application(scope, receive, send):
                     await broadcast_lobby(room)
 
             elif event_type == "next_round":
-                if room["round"] >= room["total_rounds"]:
-                    leaderboard = sorted(
-                        (player_payload(player) for player in room["players"].values()),
-                        key=lambda player: player["score"], reverse=True,
-                    )
-                    await broadcast(room, {"type": "game_finished", "leaderboard": leaderboard})
-                else:
-                    room["round"] += 1
-                    room["guesses"] = {}
-                    room["question"] = random.choice(QUESTIONS)
-                    await broadcast(room, {
-                        "type": "new_round", "question": room["question"][0],
-                        "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
-                    })
-                    room["timer"] = asyncio.create_task(round_timer(room))
+                await advance_to_next_round(room)
     finally:
         if client in room["clients"]:
             room["clients"].remove(client)
