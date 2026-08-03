@@ -142,14 +142,15 @@ async def finish_round(room):
         if player:
             player["score"] += max(10 - rank * 2, 1)
 
+            # If player finishes 1st in the round:
             if rank == 0:
-                player["streak"] += 1
                 player["smoke_bombs_count"] += 1
+                player["streak"] += 1
+                # If player wins 2 rounds in a row, award +1 Exact Correct Joker!
+                if player["streak"] >= 2:
+                    player["exact_correct_count"] += 1
             else:
                 player["streak"] = 0
-
-            if guess["value"] == answer:
-                player["exact_correct_count"] += 1
 
     await broadcast(room, {
         "type": "timeline_phase", "guesses": guesses,
