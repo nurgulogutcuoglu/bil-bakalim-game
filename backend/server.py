@@ -63,10 +63,23 @@ async def finish_round(room):
                 "player_id": player_id, "username": player["username"],
                 "avatar_id": player["avatar_id"], "value": value,
             })
-    for rank, guess in enumerate(sorted(guesses, key=lambda item: abs(item["value"] - answer))):
+
+    sorted_guesses = sorted(guesses, key=lambda item: abs(item["value"] - answer))
+
+    for rank, guess in enumerate(sorted_guesses):
         player = room["players"].get(guess["player_id"])
         if player:
             player["score"] += max(10 - rank * 2, 1)
+
+            if rank == 0:
+                player["streak"] += 1
+                player["smoke_bombs_count"] += 1
+            else:
+                player["streak"] = 0
+
+            if guess["value"] == answer:
+                player["exact_correct_count"] += 1
+
     await broadcast(room, {
         "type": "timeline_phase", "guesses": guesses,
         "correct_answer": answer,
@@ -130,7 +143,7 @@ async def application(scope, receive, send):
                 player = {
                     "id": player_id, "username": username, "avatar_id": avatar_id,
                     "is_host": not room["players"], "is_ready": False, "score": 0,
-                    "streak": 0, "smoke_bombs_count": 0, "exact_correct_count": 0,
+                    "streak": 0, "smoke_bombs_count": 1, "exact_correct_count": 1,
                 }
                 room["players"][player_id] = player
                 client["player_id"] = player_id
@@ -181,13 +194,25 @@ async def application(scope, receive, send):
                     await finish_round(room)
 
             elif event_type == "use_sabotage" and client["player_id"] in room["players"]:
-                await broadcast(room, {
-                    "type": "sabotage_triggered", "target_id": data.get("target_id"),
-                    "effect": "SMOKE_BOMB", "duration": 5,
-                })
+                attacker = room["players"][client["player_id"]]
+                if attacker["smoke_bombs_count"] > 0:
+                    attacker["smoke_bombs_count"] -= 1
+                    target_id = data.get("target_id")
+                    await broadcast(room, {
+                        "type": "sabotage_triggered",
+                        "attacker_id": client["player_id"],
+                        "target_id": target_id,
+                        "effect": "SMOKE_BOMB",
+                        "duration": 5,
+                    })
+                    await broadcast_lobby(room)
 
-            elif event_type == "use_exact_correct_joker" and room["question"]:
-                await send_json(send, {"type": "exact_correct_success", "correct_value": room["question"][1]})
+            elif event_type == "use_exact_correct_joker" and client["player_id"] in room["players"] and room["question"]:
+                player = room["players"][client["player_id"]]
+                if player["exact_correct_count"] > 0:
+                    player["exact_correct_count"] -= 1
+                    await send_json(send, {"type": "exact_correct_success", "correct_value": room["question"][1]})
+                    await broadcast_lobby(room)
 
             elif event_type == "next_round":
                 if room["round"] >= room["total_rounds"]:
