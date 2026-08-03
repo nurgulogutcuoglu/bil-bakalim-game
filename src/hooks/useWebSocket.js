@@ -28,12 +28,19 @@ export const useWebSocket = () => {
   const setTotalRounds = useGameStore((state) => state.setTotalRounds);
   const addGuessedPlayerId = useGameStore((state) => state.addGuessedPlayerId);
 
-  // Keep activePlayerId in a ref so socket handlers don't cause re-renders
+  // Keep activePlayerId and isHost in refs so socket handlers don't cause re-renders
   const activePlayerIdRef = useRef(null);
   const activePlayerId = useGameStore((state) => state.activePlayerId);
+  const isHost = useGameStore((state) => state.isHost);
+  const isHostRef = useRef(isHost);
+
   useEffect(() => {
     activePlayerIdRef.current = activePlayerId;
   }, [activePlayerId]);
+
+  useEffect(() => {
+    isHostRef.current = isHost;
+  }, [isHost]);
 
   const stopHeartbeat = () => {
     if (heartbeatTimerRef.current) {
@@ -89,7 +96,8 @@ export const useWebSocket = () => {
 
       socketRef.current.send(JSON.stringify({
         type: 'join_room',
-        username: username
+        username: username,
+        is_create: isHostRef.current
       }));
     };
 

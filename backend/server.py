@@ -228,12 +228,21 @@ async def application(scope, receive, send):
 
             elif event_type == "join_room":
                 username = str(data.get("username", "Oyuncu")).strip()[:50] or "Oyuncu"
+                is_create = bool(data.get("is_create", False))
                 player_id = next(player_ids)
                 used_avatars = {player["avatar_id"] for player in room["players"].values()}
                 avatar_id = next((avatar for avatar in range(1, 11) if avatar not in used_avatars), 1)
+
+                has_host = any(player["is_host"] for player in room["players"].values())
+                is_host = is_create or not has_host or not room["players"]
+
+                if is_host and has_host and is_create:
+                    for player in room["players"].values():
+                        player["is_host"] = False
+
                 player = {
                     "id": player_id, "username": username, "avatar_id": avatar_id,
-                    "is_host": not room["players"], "is_ready": False, "score": 0,
+                    "is_host": is_host, "is_ready": False, "score": 0,
                     "streak": 0, "smoke_bombs_count": 0, "exact_correct_count": 0,
                 }
                 room["players"][player_id] = player
@@ -339,7 +348,11 @@ async def application(scope, receive, send):
         if client in room["clients"]:
             room["clients"].remove(client)
         if client["player_id"] in room["players"]:
+            was_host = room["players"][client["player_id"]].get("is_host", False)
             del room["players"][client["player_id"]]
+            if was_host and room["players"]:
+                next_host_id = next(iter(room["players"]))
+                room["players"][next_host_id]["is_host"] = True
             await broadcast_lobby(room)
 
 
