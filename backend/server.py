@@ -142,13 +142,13 @@ async def finish_round(room):
         if player:
             player["score"] += max(10 - rank * 2, 1)
 
-            # If player finishes 1st in the round:
             if rank == 0:
-                player["smoke_bombs_count"] += 1
                 player["streak"] += 1
-                # If player wins 2 rounds in a row, award +1 Exact Correct Joker!
+                # Ya tek tur 1.liği (Sis Bombası) YA DA üst üste 2. tur 1.liği combo (Kesin Doğru Jokeri)
                 if player["streak"] >= 2:
                     player["exact_correct_count"] += 1
+                else:
+                    player["smoke_bombs_count"] += 1
             else:
                 player["streak"] = 0
 
