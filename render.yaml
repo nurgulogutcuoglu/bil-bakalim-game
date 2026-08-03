@@ -2,6 +2,7 @@ services:
   - type: web
     runtime: static
     name: bil-bakalim-frontend
+    plan: free
     buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     routes:
@@ -12,5 +13,6 @@ services:
   - type: web
     runtime: python
     name: bil-bakalim-ws-nurgul
+    plan: free
     buildCommand: pip install -r backend/requirements.txt
     startCommand: python backend/server.py
