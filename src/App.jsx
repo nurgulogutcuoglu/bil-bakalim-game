@@ -631,14 +631,19 @@ export default function App() {
               {/* Action Buttons */}
               <div className="flex justify-between items-center pt-6 border-t border-slate-800">
                 <span className="text-xs text-slate-400">
-                  {players.length > 1 ? '🎉 Oyuncular hazır! Oyunu başlatabilirsiniz.' : '⚠️ En az 1 arkadaşınız daha girince oyuna başlayın!'}
+                  {isHost 
+                    ? (players.length > 1 ? '🎉 Oyuncular hazır! Oyunu başlatabilirsiniz.' : '⚠️ En az 1 arkadaşınız daha girince oyuna başlayın!')
+                    : '⏳ Kurucunun oyunu başlatması bekleniyor...'}
                 </span>
-                <button
-                  onClick={handleReadyAndStart}
-                  className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white hover:scale-105 active:scale-95 cursor-pointer"
-                >
-                  Oyunu Başlat 🚀
-                </button>
+                
+                {isHost && (
+                  <button
+                    onClick={handleReadyAndStart}
+                    className="px-8 py-3.5 rounded-xl font-black bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 transition duration-300 shadow-lg text-white hover:scale-105 active:scale-95 cursor-pointer"
+                  >
+                    Oyunu Başlat 🚀
+                  </button>
+                )}
               </div>
             </div>
 
