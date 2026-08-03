@@ -30,6 +30,7 @@ export default function App() {
   const currentRound = useGameStore((state) => state.currentRound);
   const totalRounds = useGameStore((state) => state.totalRounds);
   const timeLeft = useGameStore((state) => state.timeLeft);
+  const timelineCountdown = useGameStore((state) => state.timelineCountdown);
   
   const guesses = useGameStore((state) => state.guesses);
   const correctAnswer = useGameStore((state) => state.correctAnswer);
@@ -51,6 +52,7 @@ export default function App() {
   const setQuestion = useGameStore((state) => state.setQuestion);
   const setTimelineResults = useGameStore((state) => state.setTimelineResults);
   const decrementTime = useGameStore((state) => state.decrementTime);
+  const decrementTimelineCountdown = useGameStore((state) => state.decrementTimelineCountdown);
   const getLockedAvatars = useGameStore((state) => state.getLockedAvatars);
 
   const ws = useWebSocket();
@@ -60,7 +62,6 @@ export default function App() {
   const [inputCode, setInputCode] = useState('');
   const [guessVal, setGuessVal] = useState('');
   const [hasGuessedThisRound, setHasGuessedThisRound] = useState(false);
-  const [timelineCountdown, setTimelineCountdown] = useState(6);
 
   // Landing Page Sub-states: 'CHOOSE', 'CREATING_CODE', 'JOIN_ENTRY'
   const [landingSubState, setLandingSubState] = useState('CHOOSE');
@@ -100,14 +101,12 @@ export default function App() {
 
   // Live countdown timer for TIMELINE results phase (6, 5, 4, 3, 2, 1, 0)
   useEffect(() => {
-    if (gameState === 'TIMELINE') {
-      setTimelineCountdown(6);
-      const interval = setInterval(() => {
-        setTimelineCountdown((prev) => Math.max(0, prev - 1));
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [gameState]);
+    if (gameState !== 'TIMELINE') return;
+    const interval = setInterval(() => {
+      decrementTimelineCountdown();
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [gameState, decrementTimelineCountdown]);
 
   // When timer hits 0 during QUESTION state, automatically transition to TIMELINE phase
   useEffect(() => {

@@ -14,6 +14,7 @@ export const useGameStore = create((set, get) => ({
   currentRound: 1,
   totalRounds: 5,
   timeLeft: 0,
+  timelineCountdown: 6,
   
   // Timeline round results
   guesses: [],
@@ -63,6 +64,7 @@ export const useGameStore = create((set, get) => ({
     guesses,
     correctAnswer,
     players,
+    timelineCountdown: 6,
     gameState: 'TIMELINE'
   }),
 
@@ -73,6 +75,10 @@ export const useGameStore = create((set, get) => ({
 
   decrementTime: () => set((state) => ({ 
     timeLeft: Math.max(0, state.timeLeft - 1) 
+  })),
+
+  decrementTimelineCountdown: () => set((state) => ({
+    timelineCountdown: Math.max(0, state.timelineCountdown - 1)
   })),
 
   // Handle avatar locking locally/optimistically with type-safe string comparisons

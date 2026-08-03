@@ -6,11 +6,51 @@ from itertools import count
 
 
 QUESTIONS = [
-    ("Eyfel Kulesi'nin boyu kaç metredir?", 330),
-    ("Dünyanın çevresi yaklaşık kaç kilometredir?", 40075),
-    ("Türkiye'nin yüz ölçümü yaklaşık kaç kilometrekaredir?", 783562),
-    ("Bir maraton kaç metredir?", 42195),
-    ("Ay'ın Dünya'ya ortalama uzaklığı kaç kilometredir?", 384400),
+    ("Eyfel Kulesi'nin meşale dahil toplam yüksekliği kaç metredir?", 330),
+    ("Dünyanın ekvator çevresi yaklaşık kaç kilometredir?", 40075),
+    ("Türkiye'nin toplam yüz ölçümü yaklaşık kaç kilometrekaredir?", 783562),
+    ("Standart bir maraton koşusu toplam kaç metredir?", 42195),
+    ("Ay'ın Dünya'ya ortalama uzaklığı kaç bin kilometredir?", 384),
+    ("Titanik yolcu gemisi hangi yılda batmıştır?", 1912),
+    ("Özgürlük Heykeli'nin meşale dahil yüksekliği kaç metredir?", 93),
+    ("Çin Seddi'nin resmi olarak ölçülen toplam uzunluğu kaç bin kilometredir?", 21),
+    ("Pisa Kulesi'nin yapımının tamamlanması kaç yıl sürmüştür?", 199),
+    ("Empire State Gökdeleni'nde toplam kaç kat vardır?", 102),
+    ("Yetişkin bir insan vücudunda toplam kaç adet kemik bulunur?", 206),
+    ("Bir futbol maçındaki standart kalenin genişliği kaç santimetredir?", 732),
+    ("Everest Dağı'nın resmi olarak ölçülen yüksekliği kaç metredir?", 8848),
+    ("Güneş Sistemindeki en büyük gezegen olan Jüpiter'in toplam kaç uydusu vardır?", 95),
+    ("Dünya'nın çekirdek sıcaklığı yaklaşık kaç santigrat derecedir?", 5400),
+    ("Satürn gezegeninin en büyük uydusu Titan'ın çapı kaç kilometredir?", 5150),
+    ("Dünyanın en uzun nehri Nil Nehri'nin uzunluğu yaklaşık kaç kilometredir?", 6650),
+    ("Bir basketbol panya ve çemberinin yerden yüksekliği kaç santimetredir?", 305),
+    ("İlk modern Olimpiyat Oyunları hangi yılda düzenlenmiştir?", 1896),
+    ("Türkiye Cumhuriyeti hangi yılda kurulmuştur?", 1923),
+    ("İstanbul'un fethi hangi yılda gerçekleşmiştir?", 1453),
+    ("Mustafa Kemal Atatürk hangi yılda doğmuştur?", 1881),
+    ("Bir satranç tahtasında toplam kaç kare bulunur?", 64),
+    ("Mariana Çukuru'nun en derin noktası yaklaşık kaç metredir?", 10994),
+    ("Bir iskambil destesinde jokerler hariç toplam kaç kart vardır?", 52),
+    ("Bir yıl toplam kaç gündür (artık yıl hariç)?", 365),
+    ("Güneş ışığının Dünya'ya ulaşması yaklaşık kaç saniye sürer?", 500),
+    ("Standart bir piyanoda toplam kaç tuş bulunur?", 88),
+    ("İnsan kalbi bir dakikada ortalama kaç kez çarpar?", 72),
+    ("Periyodik tablodaki toplam element sayısı kaçtır?", 118),
+    ("Hindistan'ın nüfusu yaklaşık kaç milyondur?", 1428),
+    ("Süper Lig tarihinde bir sezonda en çok gol atan futbolcu kaç gol atmıştır?", 39),
+    ("Erkekler voleybol maçında filenin yüksekliği kaç santimetredir?", 243),
+    ("Grönland adasının yüzölçümü kaç bin kilometrekaredir?", 2166),
+    ("İlk insanlı Ay yolculuğu Apollo 11 hangi yılda gerçekleşmiştir?", 1969),
+    ("Angel Şelalesi'nin toplam yüksekliği kaç metredir?", 979),
+    ("Bowling diziliminde toplam kaç lobut bulunur?", 10),
+    ("İnsan beyninde yaklaşık kaç milyar nöron bulunur?", 86),
+    ("Tenis kortunun çiftler maçındaki genişliği kaç metredir?", 11),
+    ("Amerika Birleşik Devletleri'nde toplam kaç eyalet vardır?", 50),
+    ("Dünyadaki en soğuk kaydedilen sıcaklık kaç eksi santigrat derecedir?", 89),
+    ("Van Gölü'nün yüzölçümü yaklaşık kaç kilometrekaredir?", 3755),
+    ("Işık hızı saniyede yaklaşık kaç bin kilometredir?", 300),
+    ("Mona Lisa tablosu hangi yılda yapılmaya başlanmıştır?", 1503),
+    ("Bir günde toplam kaç dakika vardır?", 1440),
 ]
 
 rooms = {}
@@ -47,8 +87,18 @@ async def broadcast_lobby(room):
 def new_room():
     return {
         "clients": [], "players": {}, "total_rounds": 5, "round": 1,
-        "question": None, "guesses": {}, "timer": None,
+        "question": None, "guesses": {}, "timer": None, "used_questions": set(),
     }
+
+
+def get_random_question(room):
+    available = [q for q in QUESTIONS if q[0] not in room["used_questions"]]
+    if not available:
+        room["used_questions"].clear()
+        available = QUESTIONS
+    q = random.choice(available)
+    room["used_questions"].add(q[0])
+    return q
 
 
 async def advance_to_next_round(room):
@@ -64,7 +114,7 @@ async def advance_to_next_round(room):
     else:
         room["round"] += 1
         room["guesses"] = {}
-        room["question"] = random.choice(QUESTIONS)
+        room["question"] = get_random_question(room)
         await broadcast(room, {
             "type": "new_round", "question": room["question"][0],
             "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
@@ -208,7 +258,7 @@ async def application(scope, receive, send):
             elif event_type == "start_game" and room["players"]:
                 room["round"] = 1
                 room["guesses"] = {}
-                room["question"] = random.choice(QUESTIONS)
+                room["question"] = get_random_question(room)
                 await broadcast(room, {
                     "type": "new_round", "question": room["question"][0],
                     "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
