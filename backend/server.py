@@ -88,6 +88,7 @@ def new_room():
     return {
         "clients": [], "players": {}, "total_rounds": 5, "round": 1,
         "question": None, "guesses": {}, "timer": None, "used_questions": set(),
+        "is_started": False,
     }
 
 
@@ -104,8 +105,10 @@ def get_random_question(room):
 async def advance_to_next_round(room):
     if room["timer"]:
         room["timer"].cancel()
+        room["timer"] = None
 
     if room["round"] >= room["total_rounds"]:
+        room["is_started"] = False
         leaderboard = sorted(
             (player_payload(player) for player in room["players"].values()),
             key=lambda player: player["score"], reverse=True,
@@ -261,17 +264,21 @@ async def application(scope, receive, send):
                 room["total_rounds"] = max(1, min(int(data.get("total_rounds", 5)), 10))
                 await broadcast_lobby(room)
 
-            elif event_type == "start_game" and room["players"]:
-                room["round"] = 1
-                room["guesses"] = {}
-                room["question"] = get_random_question(room)
-                await broadcast(room, {
-                    "type": "new_round", "question": room["question"][0],
-                    "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
-                })
-                if room["timer"]:
-                    room["timer"].cancel()
-                room["timer"] = asyncio.create_task(round_timer(room))
+            elif event_type == "start_game" and client["player_id"] in room["players"]:
+                player = room["players"][client["player_id"]]
+                # ONLY HOST CAN START THE GAME
+                if player.get("is_host", False):
+                    room["round"] = 1
+                    room["guesses"] = {}
+                    room["is_started"] = True
+                    room["question"] = get_random_question(room)
+                    if room["timer"]:
+                        room["timer"].cancel()
+                    await broadcast(room, {
+                        "type": "new_round", "question": room["question"][0],
+                        "duration": 15, "round": room["round"], "total_rounds": room["total_rounds"],
+                    })
+                    room["timer"] = asyncio.create_task(round_timer(room))
 
             elif event_type == "submit_guess" and client["player_id"] in room["players"] and room["question"]:
                 room["guesses"][client["player_id"]] = float(data.get("guess"))
@@ -284,7 +291,6 @@ async def application(scope, receive, send):
             elif event_type == "use_sabotage" and client["player_id"] in room["players"]:
                 attacker = room["players"][client["player_id"]]
                 if attacker["smoke_bombs_count"] > 0:
-                    # Joker harcandığında joker sayıları ve serisi 0'a sıfırlanır
                     attacker["smoke_bombs_count"] = 0
                     attacker["exact_correct_count"] = 0
                     attacker["streak"] = 0
@@ -301,7 +307,6 @@ async def application(scope, receive, send):
             elif event_type == "use_exact_correct_joker" and client["player_id"] in room["players"] and room["question"]:
                 player = room["players"][client["player_id"]]
                 if player["exact_correct_count"] > 0:
-                    # Joker harcandığında joker sayıları ve serisi 0'a sıfırlanır
                     player["exact_correct_count"] = 0
                     player["smoke_bombs_count"] = 0
                     player["streak"] = 0
@@ -309,7 +314,8 @@ async def application(scope, receive, send):
                     await broadcast_lobby(room)
 
             elif event_type == "next_round":
-                await advance_to_next_round(room)
+                if room.get("is_started", False):
+                    await advance_to_next_round(room)
     finally:
         if client in room["clients"]:
             room["clients"].remove(client)

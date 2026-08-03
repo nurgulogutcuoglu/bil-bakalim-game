@@ -220,23 +220,12 @@ export default function App() {
   };
 
   const handleReadyAndStart = () => {
-    ws.toggleReady(true);
-    ws.startGame(); // Boot question state
-    
-    const q = QUESTIONS[0];
-    setQuestion(q.text, 15, 1);
+    if (!isHost) return;
+    ws.startGame();
   };
 
   const handleNextRound = () => {
     ws.nextRound();
-    if (currentRound >= totalRounds) {
-      setGameState('FINISHED');
-    } else {
-      const nextR = currentRound + 1;
-      const qIndex = (nextR - 1) % QUESTIONS.length;
-      const q = QUESTIONS[qIndex];
-      setQuestion(q.text, 15, nextR);
-    }
   };
 
   const handleSendGuess = (e) => {
