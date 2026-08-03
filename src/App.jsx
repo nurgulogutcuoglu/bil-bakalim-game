@@ -871,15 +871,24 @@ export default function App() {
               })}
             </div>
 
-            <button
-              onClick={() => {
-                setLandingSubState('CHOOSE');
-                setGameState('LANDING');
-              }}
-              className="px-6 py-3 rounded-xl font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition duration-300 w-full"
-            >
-              Ana Sayfaya Dön
-            </button>
+            <div className="space-y-3 pt-2">
+              <button
+                onClick={() => ws.returnToLobby()}
+                className="w-full py-3.5 rounded-xl font-extrabold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white transition duration-300 shadow-lg cursor-pointer hover:scale-102 active:scale-98"
+              >
+                🔄 Aynı Odada Tekrar Oyna (Lobiye Dön)
+              </button>
+
+              <button
+                onClick={() => {
+                  setLandingSubState('CHOOSE');
+                  setGameState('LANDING');
+                }}
+                className="w-full py-3 rounded-xl font-bold bg-slate-800 hover:bg-slate-750 text-slate-300 border border-slate-700 transition duration-300 cursor-pointer"
+              >
+                🏠 Ana Sayfaya Dön
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

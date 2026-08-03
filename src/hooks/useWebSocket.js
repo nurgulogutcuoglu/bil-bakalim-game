@@ -133,6 +133,11 @@ export const useWebSocket = () => {
           case 'game_finished':
             setGameFinished(data.leaderboard);
             break;
+
+          case 'returned_to_lobby':
+            setPlayers(data.players);
+            setGameState('LOBBY');
+            break;
             
           case 'exact_correct_success':
             setExactCorrectValue(data.correct_value);
@@ -274,6 +279,12 @@ export const useWebSocket = () => {
     connect();
   };
 
+  const returnToLobby = () => {
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({ type: 'return_to_lobby' }));
+    }
+  };
+
   return {
     selectAvatar,
     toggleReady,
@@ -283,6 +294,7 @@ export const useWebSocket = () => {
     nextRound,
     useExactCorrectJoker,
     updateTotalRounds,
+    returnToLobby,
     reconnect
   };
 };

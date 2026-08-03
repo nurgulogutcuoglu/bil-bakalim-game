@@ -266,7 +266,6 @@ async def application(scope, receive, send):
 
             elif event_type == "start_game" and client["player_id"] in room["players"]:
                 player = room["players"][client["player_id"]]
-                # ONLY HOST CAN START THE GAME
                 if player.get("is_host", False):
                     room["round"] = 1
                     room["guesses"] = {}
@@ -316,6 +315,26 @@ async def application(scope, receive, send):
             elif event_type == "next_round":
                 if room.get("is_started", False):
                     await advance_to_next_round(room)
+
+            elif event_type == "return_to_lobby" and client["player_id"] in room["players"]:
+                room["round"] = 1
+                room["guesses"] = {}
+                room["is_started"] = False
+                room["question"] = None
+                if room["timer"]:
+                    room["timer"].cancel()
+                    room["timer"] = None
+                for p in room["players"].values():
+                    p["score"] = 0
+                    p["streak"] = 0
+                    p["smoke_bombs_count"] = 0
+                    p["exact_correct_count"] = 0
+                    p["is_ready"] = False
+                await broadcast(room, {
+                    "type": "returned_to_lobby",
+                    "players": [player_payload(p) for p in room["players"].values()],
+                    "total_rounds": room["total_rounds"],
+                })
     finally:
         if client in room["clients"]:
             room["clients"].remove(client)
